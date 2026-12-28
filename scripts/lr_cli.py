@@ -154,6 +154,12 @@ def main() -> int:
     p_awb = sub.add_parser("auto-wb", help="执行 Lightroom 自动白平衡")
     p_awb.add_argument("--allow-original", action="store_true", help="允许直接操作原片")
 
+    # ai-denoise
+    p_dn = sub.add_parser("ai-denoise", help="调用 Lightroom 原生 AI 降噪（LR 14.5+ 自动生效，旧版返回明确提示）")
+    p_dn.add_argument("--amount", type=int, default=45, help="AI 降噪强度 1~100（默认 45）")
+    p_dn.add_argument("--disable", action="store_true", help="关闭 AI 降噪")
+    p_dn.add_argument("--allow-original", action="store_true", help="允许直接操作原片")
+
     # export
     p_exp = sub.add_parser("export", help="导出当前照片的 JPEG 预览图")
     p_exp.add_argument("--tag", default=None, help="输出文件名标签（不含扩展名）")
@@ -216,6 +222,12 @@ def main() -> int:
         res = send_command("auto_wb", {
             "requireVirtualCopy": not args.allow_original,
         })
+    elif args.action == "ai-denoise":
+        res = send_command("ai_denoise", {
+            "enabled": not args.disable,
+            "amount": max(1, min(100, args.amount)),
+            "requireVirtualCopy": not args.allow_original,
+        }, timeout=60.0)
     elif args.action == "export":
         res = send_command("export_preview", {
             "tag": args.tag,

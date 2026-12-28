@@ -127,3 +127,13 @@ Lightroom Classic 11+ 使用统一蒙版数组 `MaskGroupBasedCorrections`（需
 | 社交平台（小红书/微信/手机） | JPEG | `82 ~ 85` | `sRGB` | 长边 `2560 ~ 3000 px`（避开平台暴力压缩） |
 | 全尺寸高画质留档 | JPEG | `85` | `sRGB` | 不缩放（品质 85 比 100 体积省 60%+ 且肉眼无差） |
 | 个人极限省空间存档（新设备） | AVIF | `75 ~ 80` | `sRGB` | 不缩放或按需（社交平台兼容性仍以 JPEG 为主） |
+
+---
+
+## 6. Lightroom 原生 AI 降噪版本兼容说明
+
+| Lightroom Classic 版本 | AI 降噪形态 | Lua SDK 自动触发 | 插件行为 |
+| :--- | :--- | :--- | :--- |
+| **14.3.x 及更早** | 增强弹窗生成物理 `*-Enhanced-NR.dng` | 不支持 | `ping` 返回 `aiDenoiseSupported: false`；`ai-denoise` 返回明确提示，引导用户手动点一次 AI 降噪后接管 |
+| **14.4** | 无损集成在「细节」面板 | 早期 14.4 缺失 SDK 接口 | 同上，自动检测 `LrDevelopController.setEnhance` 是否存在 |
+| **14.5+** | 无损集成在「细节」面板 | 原生支持 `setEnhance("denoise", true, amount)` | `ai-denoise` 自动启用无损 AI 降噪并设定强度（推荐：中等噪点 `30~45`，高感夜景 `50~65`） |

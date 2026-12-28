@@ -165,8 +165,9 @@ local function writeHeartbeat()
     local hb = {
         alive = true,
         timestamp = nowUnix(),
-        pluginVersion = '1.0.0',
+        pluginVersion = '1.1.0',
         lrVersion = LrApplication.versionString(),
+        aiDenoiseSupported = (type(LrDevelopController.setEnhance) == 'function'),
         currentModule = LrApplicationView.getCurrentModuleName(),
         catalogPath = catalog and catalog:getPath() or '',
         hasSelectedPhoto = target ~= nil,
@@ -186,8 +187,9 @@ function handlers.ping(params)
     local target = catalog:getTargetPhoto()
     local selected = catalog:getTargetPhotos() or {}
     return {
-        pluginVersion = '1.0.0',
+        pluginVersion = '1.1.0',
         lrVersion = LrApplication.versionString(),
+        aiDenoiseSupported = (type(LrDevelopController.setEnhance) == 'function'),
         currentModule = LrApplicationView.getCurrentModuleName(),
         catalogPath = catalog:getPath(),
         selectedCount = #selected,
@@ -418,6 +420,65 @@ function handlers.auto_wb(params)
     LrTasks.sleep(0.3)
 
     return {
+        photo = buildPhotoSummary(target, false),
+    }
+end
+
+function handlers.ai_denoise(params)
+    local catalog = LrApplication.activeCatalog()
+    local target = catalog:getTargetPhoto()
+    if not target then
+        error('当前未选中任何照片。')
+    end
+    local isVC = safeRawMetadata(target, 'isVirtualCopy') or false
+    if params and params.requireVirtualCopy and not isVC then
+        error('安全拦截：当前选中的是原片而非虚拟副本！')
+    end
+
+    local lrVersion = LrApplication.versionString()
+    if type(LrDevelopController.setEnhance) ~= 'function' then
+        return {
+            supported = false,
+            lrVersion = lrVersion,
+            message = '当前 Lightroom Classic (' .. lrVersion .. ') 的 Lua SDK 尚未开放原生 AI 降噪接口（需 14.5+）。请在 Lightroom 细节面板手动点击「降噪（AI 降噪）」生成增强 DNG 并选中它后再继续调色。',
+        }
+    end
+
+    local enabled = true
+    if params and params.enabled == false then
+        enabled = false
+    end
+    local amount = (params and tonumber(params.amount)) or 45
+    if amount < 1 then amount = 1 end
+    if amount > 100 then amount = 100 end
+
+    LrApplicationView.switchToModule('develop')
+    LrTasks.sleep(0.15)
+
+    LrDevelopController.setEnhance('denoise', enabled, amount)
+    if enabled and type(LrDevelopController.changeDenoiseAmount) == 'function' then
+        LrTasks.pcall(function()
+            LrDevelopController.changeDenoiseAmount(amount)
+        end)
+    end
+    LrTasks.sleep(0.5)
+
+    local enhanceState = nil
+    if type(LrDevelopController.getEnhancePanelState) == 'function' then
+        local okState, st = LrTasks.pcall(function()
+            return LrDevelopController.getEnhancePanelState()
+        end)
+        if okState then
+            enhanceState = st
+        end
+    end
+
+    return {
+        supported = true,
+        lrVersion = lrVersion,
+        enabled = enabled,
+        amount = amount,
+        enhanceState = enhanceState,
         photo = buildPhotoSummary(target, false),
     }
 end

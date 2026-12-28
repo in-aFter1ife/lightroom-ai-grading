@@ -9,7 +9,7 @@
 ## 核心特性
 
 - **原片零风险**：默认开启 `requireVirtualCopy` 保护，所有调色/重置操作只允许作用于**虚拟副本**，误选原片会被自动拦截。
-- **ISO 噪点感知**：先检查机身、ISO 与暗部提亮幅度，再按需决定是否开启 Lightroom 明亮度降噪，低感绝不无脑涂抹细节。
+- **ISO 噪点感知与 AI 降噪优先**：先检查机身、ISO 与暗部提亮幅度；需要降噪时优先使用 **Lightroom 原生 AI 降噪**（LR 14.5+ 自动通过 `setEnhance` 触发无损 AI 降噪；LR 14.3.x 等旧版自动识别并引导手动生成增强 DNG 后接管，避免传统明亮度降噪涂抹细节）。
 - **全功能原生控制**：支持基础影调、自定义 RGB/明度曲线、HSL、三路色彩分级、4:5 等任意比例裁切（自动换算竖拍 `DA`/`BC` 传感器坐标）、Vertical Upright 垂直透视矫正，以及 Lightroom Classic 11+ **原生局部蒙版**（径向渐变 / 线性渐变）。
 - **多版本快照对比**：每轮迭代自动在虚拟副本上保存 Lightroom 快照，随时一键 A/B 对比。
 - **零外部依赖**：纯 Lua 5.1 插件 + Python 标准库 CLI；通信目录独立置于 `%LOCALAPPDATA%\AntigravityLR`，彻底避开 OneDrive 文件锁与 Windows 中文路径编码问题。
@@ -98,6 +98,9 @@ python scripts/lr_cli.py apply --file "$env:LOCALAPPDATA\AntigravityLR\iter1.jso
 
 # 导出预览图供 AI 视觉复盘
 python scripts/lr_cli.py export --tag iter1 --max-size 1600
+
+# 启用 Lightroom 原生 AI 降噪（LR 14.5+ 自动生效，旧版自动提示）
+python scripts/lr_cli.py ai-denoise --amount 45
 
 # 保存快照供 A/B 对比
 python scripts/lr_cli.py snapshot --name "Iter1-初稿"

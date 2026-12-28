@@ -27,21 +27,22 @@ description: >-
 ```powershell
 python "<skill_dir>\scripts\lr_cli.py" ping
 ```
-- **完成判据**：返回 `"ok": true` 且 `activePhoto` 非空。
+- **完成判据**：返回 `"ok": true` 且 `activePhoto` 非空；同时记录 `lrVersion` 与 `aiDenoiseSupported`（决定后续高感降噪能否自动触发原生 AI 降噪）。
 - **若超时或插件未加载**：提醒用户确认 Lightroom Classic 已打开且选中照片；若首次安装，运行 `powershell -ExecutionPolicy Bypass -File "<skill_dir>\scripts\install_plugin.ps1"` 并在 Lightroom「文件 → 增效工具管理器」中点击「重新载入增效工具」。
 
-### 2. 读取原片信息、ISO 噪点审计与看图诊断
+### 2. 读取原片信息、ISO 噪点审计与 AI 降噪决策
 ```powershell
 python "<skill_dir>\scripts\lr_cli.py" info
 python "<skill_dir>\scripts\lr_cli.py" export --tag before_orig --max-size 1600
 ```
 - 用 `read_file`（高分辨率）打开导出的 `before_orig.jpg` 仔细审图。
-- **先做 ISO 与噪点检查**，再决定降噪策略：
-  - 低感基准（ISO ≤ 200 且无大幅阴影拉升）：保持 `LuminanceSmoothing = 0`，仅留默认 `ColorNoiseReduction = 25`，避免不必要涂抹损失锐度。
-  - 中感或大幅提亮暗部（ISO 400–800）：按暗部提亮幅度适度设置 `LuminanceSmoothing = 10~20`。
-  - 高感（ISO ≥ 1600）：结合实际预览噪点设 `LuminanceSmoothing = 25~50` 并配合 `LuminanceNoiseReductionDetail` / `LuminanceNoiseReductionContrast`。
+- **先检查 ISO、暗部提亮需求与实际噪点**，降噪一律**优先使用 Lightroom 原生 AI 降噪**，避免盲目使用传统涂抹式明亮度降噪：
+  - **低感干净（ISO ≤ 400 且无需重度拉暗部）**：无需 AI 降噪，保持 `LuminanceSmoothing = 0`（仅留默认 `ColorNoiseReduction = 25`），保住最大锐度。
+  - **高感或暗部噪点明显（ISO ≥ 800 或需要大幅拉亮阴影）**：
+    1. 若 `aiDenoiseSupported` 为 `true`（LR 14.5+）：创建虚拟副本后直接执行 `python "<skill_dir>\scripts\lr_cli.py" ai-denoise --amount <30~60>` 启用无损 AI 降噪，同时保持 `LuminanceSmoothing = 0`。
+    2. 若 `aiDenoiseSupported` 为 `false`（如 LR 14.3.1 等旧版 SDK 尚未开放 AI 降噪接口）：**暂停调色并明确提示用户在 Lightroom「细节」面板手动点击一次「降噪（AI 降噪）」生成干净的 `-Enhanced-NR.dng` 后选中它**，再由 Agent 接管建虚拟副本并继续精修；仅在用户明确表示跳过 AI 降噪时，才改用克制的传统 `LuminanceSmoothing`。
 - **若计划裁切、透视矫正或局部蒙版**：再读一次 `info --full` 获取 `orientation` 字段，并查阅 [`references/lr-sdk-and-masks.md`](references/lr-sdk-and-masks.md)。
-- **完成判据**：明确写出原片 EXIF/ISO 噪点结论、曝光与白平衡问题、构图取舍和目标色彩方向。
+- **完成判据**：明确写出原片 EXIF/ISO 噪点评估与 AI 降噪决策、曝光与白平衡问题、构图取舍和目标色彩方向。
 
 ### 3. 创建虚拟副本保护原片
 ```powershell
